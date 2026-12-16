@@ -1,0 +1,2117 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1, user-scalable=no">
+<meta name="theme-color" content="#07080c">
+<title>外台球 · 平面着色</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --panel-bg: rgba(10, 12, 18, 0.74);
+    --hair: rgba(255, 255, 255, 0.13);
+    --muted: rgba(255, 255, 255, 0.55);
+    --text: #f5f6fa;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body {
+    margin: 0; height: 100%; overflow: hidden;
+    background: #07080c; color: var(--text);
+    font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", "Noto Sans SC", system-ui, -apple-system, sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  #stage { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+  #overlay { position: fixed; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+
+  .panel {
+    position: fixed; top: 18px; left: 18px; width: 294px; padding: 16px;
+    border-radius: 18px; background: var(--panel-bg); border: 1px solid var(--hair);
+    box-shadow: 0 22px 60px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    backdrop-filter: blur(20px) saturate(150%);
+    -webkit-backdrop-filter: blur(20px) saturate(150%);
+    user-select: none;
+  }
+  .head { display: flex; gap: 10px; align-items: flex-start; }
+  .dot {
+    flex: none; width: 11px; height: 11px; margin-top: 4px; border-radius: 50%;
+    background: conic-gradient(from 0deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #af52de, #ff3b30);
+    box-shadow: 0 0 14px rgba(255, 255, 255, 0.35);
+  }
+  h1 { font-size: 15px; font-weight: 650; letter-spacing: 0.015em; line-height: 1.3; margin: 0; }
+  .sub { margin: 3px 0 0; font-size: 11px; color: var(--muted); line-height: 1.5; }
+
+  .field { margin-top: 14px; }
+  .label { display: block; font-size: 10.5px; letter-spacing: 0.1em; color: rgba(255, 255, 255, 0.5); margin-bottom: 7px; }
+  .label-row { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 7px; }
+  .label-row .label { margin-bottom: 0; }
+  .val { font-size: 11px; color: rgba(255, 255, 255, 0.72); font-variant-numeric: tabular-nums; }
+
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+  .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+  .row3 { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 4px; margin-top: 8px; }
+  .row2 { display: flex; gap: 4px; margin-top: 8px; }
+  .row2 button { flex: 1; }
+  .grid2 button, .grid3 button, .row3 button, .row2 button {
+    min-width: 0; padding: 7px 2px; font-size: 11.5px; font-family: inherit;
+    color: rgba(255, 255, 255, 0.72); background: rgba(255, 255, 255, 0.055);
+    border: 1px solid transparent; border-radius: 9px; cursor: pointer; white-space: nowrap;
+    transition: background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .row3 button { padding: 7px 4px; }
+  .grid2 button:hover, .grid3 button:hover, .row3 button:hover, .row2 button:hover { background: rgba(255, 255, 255, 0.11); color: #fff; }
+  .grid2 button.on, .grid3 button.on, .row3 button.on { background: rgba(255, 255, 255, 0.92); color: #0a0c12; font-weight: 600; }
+  .row2 button:disabled, .grid2 button:disabled, .grid3 button:disabled { opacity: 0.35; pointer-events: none; }
+  button:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.65); outline-offset: 2px; }
+
+  .note { margin: 8px 0 0; font-size: 11px; line-height: 1.55; color: rgba(255, 255, 255, 0.5); min-height: 34px; }
+
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none; display: block;
+    width: 100%; height: 18px; background: transparent; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-runnable-track {
+    height: 5px; border-radius: 999px;
+    background: linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #af52de);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none; width: 15px; height: 15px; margin-top: -5px;
+    border-radius: 50%; background: #fff; border: none;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.15);
+  }
+  input[type="range"]::-moz-range-track {
+    height: 5px; border-radius: 999px;
+    background: linear-gradient(90deg, #ff3b30, #ff9500, #ffcc00, #34c759, #00c7be, #007aff, #af52de);
+  }
+  input[type="range"]::-moz-range-thumb {
+    width: 15px; height: 15px; border: none; border-radius: 50%; background: #fff;
+    box-shadow: 0 1px 6px rgba(0, 0, 0, 0.6), 0 0 0 1px rgba(0, 0, 0, 0.15);
+  }
+  input[type="range"]:focus-visible { outline: 2px solid rgba(255, 255, 255, 0.6); outline-offset: 4px; border-radius: 6px; }
+
+  .save {
+    margin-top: 16px; width: 100%; display: flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 9px 10px; border-radius: 11px; border: 1px solid rgba(255, 255, 255, 0.16);
+    background: rgba(255, 255, 255, 0.07); color: #f5f6fa; font-family: inherit;
+    font-size: 12px; font-weight: 550; letter-spacing: 0.02em; cursor: pointer;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  .save:hover { background: rgba(255, 255, 255, 0.14); border-color: rgba(255, 255, 255, 0.3); }
+  .save:active { transform: translateY(1px); }
+  .save svg { width: 14px; height: 14px; }
+
+  .hint {
+    position: fixed; right: 18px; bottom: 16px; font-size: 11px; line-height: 1.4;
+    color: rgba(255, 255, 255, 0.78); background: rgba(8, 10, 15, 0.5);
+    border: 1px solid rgba(255, 255, 255, 0.1); padding: 7px 12px; border-radius: 999px;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    pointer-events: none; white-space: nowrap;
+  }
+
+  .fallback {
+    position: fixed; inset: 0; display: flex; align-items: center; justify-content: center;
+    padding: 32px; text-align: center; font-size: 14px; line-height: 1.8; color: #e8e9ee; background: #07080c;
+  }
+
+  .panel { max-height: calc(100vh - 36px); overflow-y: auto; }
+  .panel::-webkit-scrollbar { width: 6px; }
+  .panel::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.18); border-radius: 99px; }
+  .save.hq { margin-top: 8px; }
+
+  .modal { position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center; background: rgba(3, 5, 9, 0.64); backdrop-filter: blur(5px); -webkit-backdrop-filter: blur(5px); }
+  .modal[hidden] { display: none; }
+  .mcard { width: min(470px, calc(100vw - 32px)); max-height: calc(100vh - 32px); overflow-y: auto; background: #12151d; border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 16px; padding: 18px 18px 14px; color: #eceef4; box-shadow: 0 24px 80px rgba(0, 0, 0, 0.6); }
+  .mcard h2 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+  .mnote { margin: 0 0 12px; font-size: 11px; line-height: 1.65; color: rgba(255, 255, 255, 0.55); }
+  .mrow { display: flex; align-items: center; gap: 8px; margin: 7px 0; font-size: 11.5px; }
+  .mrow label { width: 70px; flex: none; color: rgba(255, 255, 255, 0.72); }
+  .mrow input[type=number], .mrow select { flex: none; background: rgba(255, 255, 255, 0.07); border: 1px solid rgba(255, 255, 255, 0.12); color: #fff; border-radius: 8px; padding: 5px 7px; font-size: 11.5px; outline: none; font-family: inherit; }
+  .mrow input[type=number] { width: 78px; }
+  .mrow select { width: 186px; }
+  /* native dropdown lists: force dark list + light text even where color-scheme is ignored */
+  .mrow select option, .mrow select optgroup { background-color: #12151d; color: #e8eaf0; }
+  .mrow select:focus { border-color: rgba(160, 190, 255, 0.55); }
+  .mrow input[type=number]:focus { border-color: rgba(160, 190, 255, 0.55); }
+  .mrow .mhint { color: rgba(255, 255, 255, 0.4); font-size: 10px; line-height: 1.35; }
+  .mbar { height: 6px; border-radius: 99px; background: rgba(255, 255, 255, 0.09); margin: 13px 0 6px; overflow: hidden; }
+  .mfill { height: 100%; width: 0%; background: linear-gradient(90deg, #7ee0a8, #7fb8ff); border-radius: 99px; }
+  .mstatus { font-size: 11px; color: rgba(255, 255, 255, 0.62); min-height: 16px; line-height: 1.5; }
+  .mbtns { display: flex; justify-content: flex-end; gap: 6px; margin-top: 12px; }
+  .mbtns button { background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.12); color: #e8eaf0; border-radius: 9px; padding: 7px 13px; font-size: 12px; cursor: pointer; font-family: inherit; }
+  .mbtns button:hover { background: rgba(255, 255, 255, 0.15); }
+  .mbtns button.primary { background: #e9ebf2; color: #0a0c12; border-color: transparent; font-weight: 600; }
+  .mbtns button:disabled { opacity: 0.4; pointer-events: none; }
+
+  @media (max-width: 560px) {
+    .panel { left: 10px; top: 10px; width: calc(100vw - 20px); padding: 13px; }
+    .hint { display: none; }
+  }
+
+  /* ---------- phone / touch layout (body.is-mobile is set by JS on phones) ---------- */
+  .panelToggle { display: none; }
+  body.is-mobile { overscroll-behavior: none; -webkit-tap-highlight-color: transparent; }
+  body.is-mobile #stage, body.is-mobile #overlay { touch-action: none; }
+  body.is-mobile .panelToggle {
+    display: inline-flex; align-items: center; gap: 6px;
+    position: fixed; top: calc(10px + env(safe-area-inset-top)); left: calc(10px + env(safe-area-inset-left));
+    z-index: 40; padding: 9px 14px; min-height: 40px; border-radius: 999px;
+    background: rgba(10, 12, 18, 0.82); border: 1px solid rgba(255, 255, 255, 0.16);
+    color: var(--text); font: inherit; font-size: 13px; letter-spacing: 0.02em;
+    backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.45); cursor: pointer;
+  }
+  body.is-mobile .panel {
+    left: 8px; right: 8px; top: auto; bottom: calc(8px + env(safe-area-inset-bottom));
+    width: auto; max-height: min(74dvh, 620px); overflow-y: auto;
+    padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    border-radius: 18px; z-index: 30;
+    transform: translateY(calc(100% + 28px)); opacity: 0; pointer-events: none;
+    transition: transform 0.22s cubic-bezier(0.22, 0.8, 0.24, 1), opacity 0.16s linear;
+    touch-action: pan-y; -webkit-overflow-scrolling: touch;
+  }
+  body.is-mobile .panel.open { transform: none; opacity: 1; pointer-events: auto; }
+  body.is-mobile .panel::-webkit-scrollbar { width: 0; }
+  body.is-mobile h1 { font-size: 16px; }
+  body.is-mobile .sub { font-size: 11.5px; }
+  body.is-mobile .field { margin-top: 13px; }
+  body.is-mobile .label { font-size: 11px; }
+  body.is-mobile .grid2 button, body.is-mobile .grid3 button, body.is-mobile .row3 button, body.is-mobile .row2 button {
+    min-height: 42px; padding: 9px 4px; font-size: 12.5px;
+  }
+  body.is-mobile .note { font-size: 11.5px; min-height: 0; }
+  body.is-mobile input[type="range"] { height: 28px; touch-action: pan-y; }
+  body.is-mobile input[type="range"]::-webkit-slider-thumb { width: 22px; height: 22px; margin-top: -8.5px; }
+  body.is-mobile input[type="range"]::-moz-range-thumb { width: 22px; height: 22px; }
+  body.is-mobile .save, body.is-mobile #save, body.is-mobile #hqBtn { display: none !important; }
+  body.is-mobile .hint {
+    display: block; left: 50%; right: auto; bottom: calc(10px + env(safe-area-inset-bottom));
+    transform: translateX(-50%); max-width: calc(100vw - 24px); white-space: normal; text-align: center;
+    font-size: 10.5px; padding: 6px 12px; z-index: 20;
+  }
+</style>
+</head>
+<body>
+<canvas id="stage" aria-label="外台球平面着色：每个像素显示其 n 步反推来源点的方位角色相"></canvas>
+<canvas id="overlay" aria-hidden="true"></canvas>
+
+<aside class="panel" id="panel" aria-label="控制面板">
+  <div class="head">
+    <span class="dot" aria-hidden="true"></span>
+    <div>
+      <h1>外台球 · 平面着色</h1>
+      <p class="sub" id="subTitle">纯色相 · 观察 n 步外台球映射后的色块分布</p>
+    </div>
+  </div>
+
+  <div class="field">
+    <span class="label">阶段</span>
+    <div class="grid2" id="stageSeg" role="group" aria-label="阶段">
+      <button type="button" data-stage="1" aria-pressed="true">阶段一 · 平面着色</button>
+      <button type="button" data-stage="2" aria-pressed="false">阶段二 · 固定台球</button>
+    </div>
+  </div>
+
+  <div class="field">
+    <span class="label">配色（初始着色 C₀）</span>
+    <div class="grid2" id="palSeg" role="group" aria-label="配色">
+      <button type="button" data-pal="0" class="on" aria-pressed="true">纯色相</button>
+      <button type="button" data-pal="1" aria-pressed="false">参考色轮</button>
+    </div>
+  </div>
+
+  <div class="field">
+    <span class="label">台球桌形状</span>
+    <div class="grid3" id="shapeSeg" role="group" aria-label="台球桌形状">
+      <button type="button" data-shape="square" aria-pressed="true">正方形</button>
+      <button type="button" data-shape="circle" aria-pressed="false">圆</button>
+      <button type="button" data-shape="triangle" aria-pressed="false">三角形</button>
+      <button type="button" data-shape="pentagon" aria-pressed="false">五边形</button>
+      <button type="button" data-shape="hexagon" aria-pressed="false">六边形</button>
+      <button type="button" data-shape="custom" aria-pressed="false">手绘</button>
+    </div>
+    <div class="row2" id="customRow" hidden>
+      <button type="button" id="redrawBtn">重画</button>
+      <button type="button" id="addPointBtn">加点</button>
+      <button type="button" id="finishBtn">完成绘制</button>
+    </div>
+    <p class="note" id="shapeNote"></p>
+  </div>
+
+  <div class="field">
+    <div class="label-row">
+      <label class="label" for="steps">迭代步数</label>
+      <span class="val" id="stepsVal">n = 1</span>
+    </div>
+    <input type="range" id="steps" min="0" max="64" step="1" value="1" aria-label="迭代步数 n">
+    <div class="row3" id="transport" role="group" aria-label="步数控制">
+      <button type="button" id="prevBtn">上一步</button>
+      <button type="button" id="playBtn" aria-pressed="false">播放</button>
+      <button type="button" id="nextBtn">下一步</button>
+    </div>
+  </div>
+
+  <div class="field">
+    <div class="label-row">
+      <label class="label" for="zoom">视图缩放</label>
+      <span class="val" id="zoomVal">×1.00</span>
+    </div>
+    <input type="range" id="zoom" min="0" max="100" step="1" value="0" aria-label="视图缩放">
+    <div class="row3" role="group" aria-label="缩放控制">
+      <button type="button" id="zoomOutBtn">缩小</button>
+      <button type="button" id="zoomResetBtn">复位视图</button>
+      <button type="button" id="zoomInBtn">放大</button>
+    </div>
+  </div>
+
+  <div class="field" id="singField">
+    <span class="label">奇点线</span>
+    <div class="row2">
+      <button type="button" id="singBtn" class="on" aria-pressed="true">奇点线：开</button>
+    </div>
+  </div>
+
+  <div class="field" id="aaField">
+    <span class="label">抗锯齿（实时）</span>
+    <div class="row2">
+      <button type="button" id="aaBtn" class="on" aria-pressed="true">2× 超采样：开</button>
+    </div>
+  </div>
+
+  <button type="button" class="save" id="save">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+    保存 PNG（当前画面 2×）
+  </button>
+  <button type="button" class="save hq" id="hqBtn">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/></svg>
+    高画质导出（大 n / 高分辨率）…
+  </button>
+</aside>
+
+<button type="button" id="panelToggle" class="panelToggle" aria-controls="panel" aria-expanded="false">面板 ▾</button>
+
+<div class="hint" id="hintBar">色相 = T⁻ⁿ(x) 的方位角 · 拖动画面平移 · 白线 = 奇点（切点不唯一）</div>
+
+<div class="modal" id="hqModal" hidden>
+  <div class="mcard" role="dialog" aria-modal="true" aria-labelledby="hqTitle">
+    <h2 id="hqTitle">高画质导出（离线渲染）</h2>
+    <p class="mnote">导出当前画面：阶段、形状、台球、视角与配色。用 GPU 分块渲染（n 最大 1024、12 边形、高分辨率、超采样）；若浏览器无法编译大循环着色器，会自动改用 CPU 双精度分块渲染（较慢但更稳）。渲染时页面会变慢，请等进度走完。</p>
+    <div class="mrow"><label for="hqN">迭代步数 n</label><input id="hqN" type="number" min="0" max="1024" step="1" value="512"><span class="mhint">建议 256–512；越大越细也越慢</span></div>
+    <div class="mrow"><label for="hqRes">分辨率</label><select id="hqRes"></select><span class="mhint">宽幅 ≈ 参考视频比例 2.17:1</span></div>
+    <div class="mrow"><label for="hqAA">超采样</label><select id="hqAA"><option value="1">1×（快）</option><option value="2">2×（平滑）</option><option value="3">3×（最细，很慢）</option></select><span class="mhint">每像素 S×S 采样，线性光平均</span></div>
+    <div class="mrow"><label for="hqPal">配色</label><select id="hqPal"><option value="0">纯色相</option><option value="1">参考色轮（近淡远暗）</option></select><span class="mhint">与页面当前配色一致为准</span></div>
+    <div class="mbar"><div class="mfill" id="hqFill"></div></div>
+    <div class="mstatus" id="hqStatus">准备就绪</div>
+    <div class="mbtns"><button type="button" id="hqCancel" hidden>取消</button><button type="button" id="hqClose">关闭</button><button type="button" id="hqGo" class="primary">开始导出 PNG</button></div>
+  </div>
+</div>
+
+<script src="exporter.js"></script>
+<script>
+(() => {
+  'use strict';
+
+  const TAU = Math.PI * 2;
+  const VIEW_H = 5.4;      // world units visible vertically; horizontal follows the window aspect
+  const MAX_N = 64;        // live preview cap (4x the old 16); larger n -> 高画质导出 (up to 1024)
+  const STEP_MS = 500;
+  const BRIGHT = 0.70;     // value multiplier for the pure-hue field (dimmed, hue stays pure)
+  const MAXV = 12;         // max custom-polygon vertices / shader vertex-array size
+  const HANDLE_HIT = 16;   // px, pointer hit radius for handles
+  const HANDLE_R = 5.2;    // px, drawn handle radius
+  // Validity margins for hand-drawn polygons. These must be far below a screen pixel so that
+  // only genuinely non-convex / degenerate drags are rejected (the old 0.12 world^2 area floor
+  // and 0.003 cross-product margin blocked small polygons while they were still convex).
+  // The convexity margin is relative to the polygon diameter, so it is scale invariant:
+  // every vertex must stay CONVEX_REL * diameter inside every edge line.
+  const MIN_AREA = 2e-7;        // world units^2: only rejects (near-)zero-area slivers
+  const MIN_EDGE = 0.002;       // world units: keeps adjacent vertices apart
+  const CONVEX_REL = 1e-4;      // relative convexity margin
+  const ZOOM_MAX = 16;     // max view zoom
+  const PAN_X = 12;        // view-centre pan limits (world units)
+  const PAN_Y = 8;
+
+  // ---- phone / touch detection: drawer layout, touch radii, mobile defaults (n<=32, AA cap,
+  //      no export buttons). Desktop browsers (fine pointer) are untouched.
+  const COARSE = (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) || (navigator.maxTouchPoints || 0) > 0;
+  const MOBILE = COARSE && Math.min(window.innerWidth || 9999, window.innerHeight || 9999) <= 640;
+  if (MOBILE) document.body.classList.add('is-mobile');
+
+  const canvas = document.getElementById('stage');
+  const overlay = document.getElementById('overlay');
+  const gl = canvas.getContext('webgl2', {
+    alpha: false,
+    antialias: false,
+    preserveDrawingBuffer: true,
+    powerPreference: 'high-performance'
+  });
+  const octx = overlay.getContext('2d');
+
+  function showFallback(msg) {
+    document.body.dataset.gl = 'fail';
+    const d = document.createElement('div');
+    d.className = 'fallback';
+    d.textContent = msg;
+    document.body.textContent = '';
+    document.body.appendChild(d);
+  }
+
+  if (!gl) {
+    showFallback('这个页面需要 WebGL2。请用较新的 Chrome / Edge / Firefox / Safari 打开。');
+    return;
+  }
+
+  // ------------------------------------------------------------------ shaders
+  // Vertex: full-screen triangle generated from gl_VertexID (no buffers).
+  const VERT = `#version 300 es
+precision highp float;
+void main() {
+  vec2 p = vec2(float((gl_VertexID << 1) & 2), float(gl_VertexID & 2));
+  gl_Position = vec4(p * 2.0 - 1.0, 0.0, 1.0);
+}`;
+
+  // Fragment: for each pixel p, follow the inverse outer-billiards map n times,
+  // then colour by the bearing of the source point (pure hue, slightly dimmed), and paint the
+  // table on top. uShape: 0 = polygon, 1 = circle, 2 = no table.
+  // maxSteps is the compile-time loop bound: the live preview uses 16, the high-quality export
+  // compiles the same source with a much larger bound (uSteps can then be large).
+  function fragSource(maxSteps) {
+    return `#version 300 es
+precision highp float;
+
+uniform vec2 uRes;
+uniform float uAspect;
+uniform float uViewH;
+uniform int uShape;
+uniform int uN;
+uniform vec2 uV[12];
+uniform float uRadius;
+uniform int uSteps;
+uniform float uBright;
+uniform vec2 uCenter;    // view centre in world units
+uniform float uZoom;     // view zoom (1 = default)
+uniform float uPxWorld;  // world units per CSS pixel, for consistent thin-line width
+uniform float uSing;     // 1 = draw singularity lines
+uniform vec2 uBall;      // stage two: fixed ball position (world units)
+uniform int uStage;      // 0 = stage one (free ball), 1 = stage two (fixed ball, table varies)
+uniform vec2 uTile;      // pixel offset of the current tile (0,0 for the live canvas)
+uniform int uPal;        // 0 = pure hue, 1 = reference-like 2D colour wheel
+
+out vec4 outColor;
+
+const float TAU = 6.283185307179586;
+
+float cross2(vec2 a, vec2 b) { return a.x * b.y - a.y * b.x; }
+
+// Inverse map T^-1(y): reflect y about the tangent point that has K on its right.
+vec2 invMap(vec2 y) {
+  if (uShape == 1) {
+    float d2 = dot(y, y);
+    float c = uRadius * sqrt(max(d2 - uRadius * uRadius, 0.0)) / d2;
+    vec2 q = (uRadius * uRadius / d2) * y - c * vec2(-y.y, y.x);
+    return 2.0 * q - y;
+  }
+  // Polygon: the K-right tangent vertex v is the one with all vertices on the right of y -> v.
+  // For a convex polygon it is enough to test the two adjacent vertices (a line through an
+  // exterior point and a vertex is supporting iff both neighbours are on the same side).
+  // Verified against the full O(m^2) test on 170k random exterior points: 0 mismatches.
+  // This makes the per-pixel cost O(m) instead of O(m^2).
+  float best = 1e30;
+  vec2 bv = vec2(0.0);
+  for (int i = 0; i < 12; i++) {
+    if (i >= uN) break;
+    vec2 vi = uV[i];
+    int ip = i - 1; if (ip < 0) ip = uN - 1;
+    int inx = i + 1; if (inx >= uN) inx = 0;
+    vec2 d = vi - y;
+    float mx = max(cross2(d, uV[inx] - vi), cross2(d, uV[ip] - vi));
+    if (mx < best) { best = mx; bv = vi; }
+  }
+  return 2.0 * bv - y;
+}
+
+// Signed distance to the table: negative inside, positive outside.
+float tableSD(vec2 p) {
+  if (uShape == 2) return 1e6;
+  if (uShape == 1) return length(p) - uRadius;
+  float sd = -1e30;
+  for (int i = 0; i < 12; i++) {
+    if (i >= uN) break;
+    int j = i + 1;
+    if (j >= uN) j = 0;
+    vec2 a = uV[i];
+    vec2 e = uV[j] - a;
+    vec2 n = normalize(vec2(e.y, -e.x));   // outward normal (vertices are CCW)
+    sd = max(sd, dot(p - a, n));
+  }
+  return sd;
+}
+
+// Distance to the singular set S of T^-1: for each CCW edge a -> b, the ray that starts
+// at b and continues in the edge direction. On that ray the right-hand tangent point is
+// not unique (it is a whole edge), so T^-1 is undefined there.
+float distToSeamSet(vec2 p) {
+  if (uShape != 0) return 1e9;
+  float best = 1e9;
+  for (int i = 0; i < 12; i++) {
+    if (i >= uN) break;
+    int j = i + 1;
+    if (j >= uN) j = 0;
+    vec2 a = uV[i];
+    vec2 b = uV[j];
+    vec2 e = b - a;
+    float l = length(e);
+    if (l < 1e-6) continue;
+    vec2 u = e / l;
+    vec2 db = p - b;
+    float t = max(0.0, dot(db, u));
+    best = min(best, length(db - u * t));
+  }
+  return best;
+}
+
+// Pure hue (s = v = 1) -> RGB; uBright scales the value afterwards.
+vec3 hue2rgb(float h) {
+  vec3 p = abs(fract(h + vec3(0.0, 2.0 / 3.0, 1.0 / 3.0)) * 6.0 - 3.0);
+  return clamp(p - 1.0, 0.0, 1.0);
+}
+
+// Base colouring C0(q): 0 = pure hue (dimmed); 1 = reference-like 2D wheel: hue = direction +
+// offset, pale & light for small |q|, dark & saturated for large |q| (same formula as exporter.js).
+vec3 paletteColor(vec2 q) {
+  float h = atan(q.y, q.x) / TAU + 0.5 + (uPal == 1 ? 0.707 : 0.0);
+  vec3 base = hue2rgb(h);
+  if (uPal == 1) {
+    // vivid version: pale star kept (S(0.4)~0.31, V~0.89 -> ~(162,161,228)), mid range much more
+    // saturated & brighter than the first fit (S reaches 1 by r=1.35, V floor 0.32).
+    float r = length(q);
+    float S = 0.08 + 0.92 * pow(min(1.0, r / 1.25), 1.2);
+    float V = 0.46 + 0.48 * exp(-pow(r / 2.2, 1.6));
+    return vec3(V * (1.0 - S)) + (V * S) * base;
+  }
+  return base * uBright;
+}
+
+// ---------------------------------------------------------------------------------------
+// Stage two: the ball is fixed at uBall; each pixel x is interpreted as a candidate extra
+// vertex of the table.  K_x = conv(K u {x}) (dropping any old vertices swallowed by x);
+// colour(x) = pure hue of T_{K_x}^{-n}(uBall); pure black when uBall lies inside K_x
+// (the new table would enclose the ball, so the pull-back is undefined).
+//
+// K_x is built from the two tangent vertices of K seen from x:  [x, far chain of K, CCW].
+// (Verified against a monotone-chain hull on 24k random x / 4 polygons: 0 mismatches.)
+// ---------------------------------------------------------------------------------------
+vec3 stage2Color(vec2 p) {
+  int m = uN;
+  float sdK = tableSD(p);            // uShape == 0 in stage two
+  vec2 hv[13];                       // vertices of K_x in CCW order
+  int hn;
+  if (sdK <= 0.0) {
+    hn = m;                          // x inside K: K_x = K
+    for (int i = 0; i < 12; i++) { if (i >= m) break; hv[i] = uV[i]; }
+  } else {
+    // K-left / K-right tangent vertices from x (adjacent-edge test).
+    float bestL = -1e30, bestR = 1e30;
+    int tL = 0, tR = 0;
+    for (int i = 0; i < 12; i++) {
+      if (i >= m) break;
+      int ip = i - 1; if (ip < 0) ip = m - 1;
+      int inx = i + 1; if (inx >= m) inx = 0;
+      vec2 d = uV[i] - p;
+      float a = cross2(d, uV[inx] - uV[i]);
+      float b = cross2(d, uV[ip] - uV[i]);
+      float mn = min(a, b);
+      float mx = max(a, b);
+      if (mn > bestL) { bestL = mn; tL = i; }
+      if (mx < bestR) { bestR = mx; tR = i; }
+    }
+    int chain = ((tR - tL + m) % m) + 1;   // far chain tL..tR (CCW), inclusive
+    hn = chain + 1;
+    hv[0] = p;
+    for (int k = 0; k < 12; k++) {
+      if (k >= chain) break;
+      int idx = tL + k; if (idx >= m) idx -= m;
+      hv[k + 1] = uV[idx];
+    }
+  }
+
+  // Is the fixed ball inside K_x?  (black region: new table encloses the ball)
+  bool enclosed = true;
+  for (int i = 0; i < 13; i++) {
+    if (i >= hn) break;
+    int j = i + 1; if (j >= hn) j = 0;
+    if (cross2(hv[j] - hv[i], uBall - hv[i]) < -1e-6) { enclosed = false; break; }
+  }
+
+  vec3 col = vec3(0.0);
+  if (!enclosed) {
+    vec2 q = uBall;
+    for (int k = 0; k < ${maxSteps}; k++) {
+      if (k >= uSteps) break;
+      float best = 1e30;
+      vec2 bv = hv[0];
+      for (int i = 0; i < 13; i++) {
+        if (i >= hn) break;
+        int ip = i - 1; if (ip < 0) ip = hn - 1;
+        int inx = i + 1; if (inx >= hn) inx = 0;
+        vec2 d = hv[i] - q;
+        float mx = max(cross2(d, hv[inx] - hv[i]), cross2(d, hv[ip] - hv[i]));
+        if (mx < best) { best = mx; bv = hv[i]; }
+      }
+      q = 2.0 * bv - q;
+    }
+    col = paletteColor(q);
+  }
+
+  // green felt original table (reference style; drawn in the shader so exports include it)
+  float aaK = max(fwidth(sdK), 1e-4);
+  float tg = 1.0 - smoothstep(-aaK, aaK, sdK);
+  col = mix(col, vec3(25.0 / 255.0, 137.0 / 255.0, 61.0 / 255.0), tg);
+
+  // white ball marker with a thin dark rim; radius 8.6 "reference CSS px" -> ~0.95% of view height
+  // (uPxWorld is VH/(cssH*zoom) live, VH/(900*zoom) for exports, so the marker stays proportional)
+  {
+    float rp = length(p - uBall) / max(uPxWorld, 1e-9);
+    float e = 0.8;
+    float darkA = 1.0 - smoothstep(10.15 - e, 10.15 + e, rp);
+    float whiteA = 1.0 - smoothstep(8.6 - e, 8.6 + e, rp);
+    col = mix(col, vec3(0.02, 0.02, 0.025), darkA * 0.92);
+    col = mix(col, vec3(0.97, 0.97, 0.98), whiteA);
+  }
+  return col;
+}
+
+void main() {
+  // gl_FragCoord is bottom-up; map the pixel to a world point under the current view.
+  // uTile (pixel offset) lets one full-resolution frame be rendered as several tiles.
+  vec2 fc = gl_FragCoord.xy + uTile;
+  vec2 p = (vec2((fc.x / uRes.x - 0.5) * uViewH * uAspect,
+                 (fc.y / uRes.y - 0.5) * uViewH) / uZoom) + uCenter;
+
+  if (uStage == 1) {
+    outColor = vec4(stage2Color(p), 1.0);
+    return;
+  }
+
+  // Follow the inverse map. The singularity set of T^-n is the union of T^k(S), k = 0..n-1,
+  // so along the orbit the distance to it is min_k dist(T^-k(p), S).
+  vec2 q = p;
+  float seam = 1e9;
+  for (int k = 0; k < ${maxSteps}; k++) {
+    if (k >= uSteps) break;
+    seam = min(seam, distToSeamSet(q));
+    q = invMap(q);
+  }
+  vec3 fieldCol = paletteColor(q);
+
+  float sd = tableSD(p);
+  fieldCol *= 1.0 - 0.5 * exp(-max(sd, 0.0) * 9.0 * uZoom);   // soft shadow, constant screen size
+
+  if (uSing > 0.5) {
+    float sPx = seam / max(uPxWorld, 1e-6);           // seam distance in CSS pixels
+    float line = 1.0 - smoothstep(0.30, 1.00, sPx);
+    fieldCol = mix(fieldCol, vec3(0.95, 0.95, 0.97), line * 0.92);
+  }
+
+  float ty = smoothstep(-1.6, 1.6, p.y);
+  vec3 tableCol = mix(vec3(0.027, 0.035, 0.051), vec3(0.105, 0.125, 0.188), ty);
+
+  float aa = max(fwidth(sd), 1e-4);
+  float inside = 1.0 - smoothstep(-aa, aa, sd);
+  vec3 col = mix(fieldCol, tableCol, inside);
+
+  float rimW = 1.6 * uPxWorld;                       // ~1.6 CSS px at any zoom
+  float rim = 1.0 - smoothstep(rimW - aa, rimW + aa, abs(sd));
+  col = mix(col, vec3(0.90, 0.90, 0.92), rim * 0.95);
+
+  outColor = vec4(col, 1.0);
+}
+`;
+  }
+  const FRAG = fragSource(MAX_N);
+  let FRAG_HQ = null;          // lazily compiled high-n export shader (see export dialog)
+
+  // ------------------------------------------------------------------ geometry
+  function regularVertices(n) {
+    const R = Math.sqrt(8 / (n * Math.sin(TAU / n))); // area = 4, same as the 2x2 square
+    const out = [];
+    for (let k = 0; k < n; k++) {
+      const a = Math.PI / 2 + TAU * k / n;            // vertex pointing up, CCW order
+      out.push([R * Math.cos(a), R * Math.sin(a)]);
+    }
+    return out;
+  }
+  const SHAPES = {
+    square:   { verts: [[-1, -1], [1, -1], [1, 1], [-1, 1]] },
+    circle:   { radius: Math.sqrt(4 / Math.PI) },
+    triangle: { verts: regularVertices(3) },
+    pentagon: { verts: regularVertices(5) },
+    hexagon:  { verts: regularVertices(6) }
+  };
+  const SHAPE_ORDER = ['square', 'circle', 'triangle', 'pentagon', 'hexagon', 'custom'];
+
+  const NOTES = {
+    square: 'n = 0 即原始着色；正方形轨道周期随位置变化（4、8、12…），多试几个 n 看图案变化。',
+    circle: 'n = 0 即原始着色。',
+    triangle: 'n = 0 即原始着色。',
+    pentagon: 'n = 0 即原始着色。',
+    hexagon: 'n = 0 即原始着色。'
+  };
+
+  // ---- convex polygon helpers (CCW, world coordinates) ----
+  function signedArea2(pts) {
+    let a = 0;
+    for (let i = 0; i < pts.length; i++) {
+      const p = pts[i], q = pts[(i + 1) % pts.length];
+      a += p[0] * q[1] - q[0] * p[1];
+    }
+    return a;
+  }
+  function polygonDiameter(pts) {
+    let d = 0;
+    for (let i = 0; i < pts.length; i++) {
+      for (let j = i + 1; j < pts.length; j++) {
+        const dx = pts[i][0] - pts[j][0], dy = pts[i][1] - pts[j][1];
+        const dd = dx * dx + dy * dy;
+        if (dd > d) d = dd;
+      }
+    }
+    return Math.sqrt(d);
+  }
+  function validPolygon(pts) {
+    const m = pts.length;
+    if (m < 3 || m > MAXV) return false;
+    if (signedArea2(pts) < 2 * MIN_AREA) return false;
+    const R = polygonDiameter(pts);
+    const c = CONVEX_REL * R * R;   // same cross-product margin for every vertex/edge pair
+    for (let j = 0; j < m; j++) {
+      const a = pts[j], b = pts[(j + 1) % m];
+      const ex = b[0] - a[0], ey = b[1] - a[1];
+      if (Math.hypot(ex, ey) < MIN_EDGE) return false;
+      for (let k = 0; k < m; k++) {
+        if (k === j || k === (j + 1) % m) continue;
+        if (ex * (pts[k][1] - a[1]) - ey * (pts[k][0] - a[0]) < c) return false;
+      }
+    }
+    return true;
+  }
+  // Andrew monotone chain, CCW, no duplicate/collinear boundary points.
+  function convexHull(points) {
+    const pts = [];
+    for (const p of points) {
+      if (!Number.isFinite(p[0]) || !Number.isFinite(p[1])) continue;
+      if (!pts.some((q) => Math.abs(q[0] - p[0]) < 1e-9 && Math.abs(q[1] - p[1]) < 1e-9)) pts.push([p[0], p[1]]);
+    }
+    if (pts.length < 3) return [];
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cross = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+    const lower = [];
+    for (const p of pts) {
+      while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 1e-12) lower.pop();
+      lower.push(p);
+    }
+    const upper = [];
+    for (let i = pts.length - 1; i >= 0; i--) {
+      const p = pts[i];
+      while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 1e-12) upper.pop();
+      upper.push(p);
+    }
+    lower.pop();
+    upper.pop();
+    return lower.concat(upper);
+  }
+  function hullOf(points) {
+    const h = convexHull(points);
+    if (h.length < 3 || h.length > MAXV) return [];
+    return validPolygon(h) ? h : [];
+  }
+
+  // ------------------------------------------------------------------ state
+  const BALL_DEFAULT = [2.4, 0.0];
+  const state = { shape: 'square', n: 1, sing: true, stage: 1, palette: 0, aa: true };   // palette: 0 pure hue, 1 2D wheel; aa: 2x supersampling (live)
+  let palAuto = true;      // true: stage one -> hue, stage two -> wheel (until the user picks one)
+  // live n cap: desktop 64; phones 32 while AA is on, 64 when the user turns AA off (or uses a URL).
+  function liveMaxN() { return (MOBILE && state.aa) ? 32 : MAX_N; }
+  // effective AA multiplier: desktop always 2; phones step down 2 -> 1.5 -> 1 automatically if
+  // frames stay slow (set in refresh()), and reset to 2 whenever the user toggles AA / resizes.
+  let aaEff = 2;
+  let slowStreak = 0;
+  let lastRefreshT = 0;
+  function aaLabel() {
+    if (!state.aa) return '2× 超采样：关';
+    if (MOBILE && aaEff < 1.99) return '2× 超采样：开（自动 ' + (aaEff === 1.5 ? '1.5×' : '1×') + '）';
+    return '2× 超采样：开';
+  }
+  const ball = { x: BALL_DEFAULT[0], y: BALL_DEFAULT[1] };   // stage two: fixed ball position
+  const view = { zoom: 1, cx: 0, cy: 0 };   // camera: zoom + world-space centre
+  let zoomAnchor = null;   // last cursor position over the canvas (CSS px); zoom keeps that point fixed
+  let customPts = [];      // points clicked while drawing (may include interior points)
+  let customVerts = [];    // current custom polygon (hull while drawing; edited hull when closed)
+  let customClosed = false;
+
+  try {
+    const q = new URLSearchParams(location.search);
+    const poly = q.get('poly');
+    if (poly) {
+      const pts = poly.split(';').filter(Boolean).map((s) => s.split(',').map(Number));
+      const h = hullOf(pts);
+      if (h.length >= 3) { customVerts = h; customClosed = true; }
+    }
+    const sh = q.get('shape');
+    if (SHAPE_ORDER.includes(sh)) state.shape = sh;
+    else if (customVerts.length >= 3) state.shape = 'custom';
+    const n = parseInt(q.get('n'), 10);
+    if (Number.isFinite(n)) state.n = Math.min(MAX_N, Math.max(0, n));
+    if (q.get('sing') === '0') state.sing = false;
+    if (q.get('aa') === '0') state.aa = false;
+    if (state.n > liveMaxN()) state.n = liveMaxN();
+    const bq = (q.get('ball') || '').split(',').map(Number);
+    if (bq.length === 2 && Number.isFinite(bq[0]) && Number.isFinite(bq[1])) {
+      ball.x = bq[0];
+      ball.y = bq[1];
+    }
+    if (q.get('stage') === '2') state.stage = 2;
+    const pal = q.get('pal');
+    if (pal === '0' || pal === '1') { state.palette = pal === '1' ? 1 : 0; palAuto = false; }
+    else if (state.stage === 2) state.palette = 1;
+    const zq = parseFloat(q.get('z'));
+    if (Number.isFinite(zq)) view.zoom = Math.min(ZOOM_MAX, Math.max(1, zq));
+    const cq = (q.get('c') || '').split(',').map(Number);
+    if (cq.length === 2 && Number.isFinite(cq[0]) && Number.isFinite(cq[1])) {
+      view.cx = cq[0];
+      view.cy = cq[1];
+      clampViewCenter();
+    }
+  } catch (e) { /* ignore */ }
+  // stage two needs a polygon table (a circle has no vertices to extend)
+  if (state.stage === 2 && state.shape === 'circle') state.shape = 'square';
+
+  // ------------------------------------------------------------------ GL helpers
+  function compileShader(glc, type, src) {
+    const s = glc.createShader(type);
+    glc.shaderSource(s, src);
+    glc.compileShader(s);
+    if (!glc.getShaderParameter(s, glc.COMPILE_STATUS)) {
+      const log = glc.getShaderInfoLog(s);
+      glc.deleteShader(s);
+      throw new Error('shader compile failed: ' + log);
+    }
+    return s;
+  }
+  function makeProgram(glc, fragSrc) {
+    const prog = glc.createProgram();
+    glc.attachShader(prog, compileShader(glc, glc.VERTEX_SHADER, VERT));
+    glc.attachShader(prog, compileShader(glc, glc.FRAGMENT_SHADER, fragSrc || FRAG));
+    glc.linkProgram(prog);
+    if (!glc.getProgramParameter(prog, glc.LINK_STATUS)) {
+      throw new Error('program link failed: ' + glc.getProgramInfoLog(prog));
+    }
+    return prog;
+  }
+  function getLocs(glc, prog) {
+    return {
+      uRes: glc.getUniformLocation(prog, 'uRes'),
+      uAspect: glc.getUniformLocation(prog, 'uAspect'),
+      uViewH: glc.getUniformLocation(prog, 'uViewH'),
+      uShape: glc.getUniformLocation(prog, 'uShape'),
+      uN: glc.getUniformLocation(prog, 'uN'),
+      uV: glc.getUniformLocation(prog, 'uV[0]'),
+      uRadius: glc.getUniformLocation(prog, 'uRadius'),
+      uSteps: glc.getUniformLocation(prog, 'uSteps'),
+      uBright: glc.getUniformLocation(prog, 'uBright'),
+      uCenter: glc.getUniformLocation(prog, 'uCenter'),
+      uZoom: glc.getUniformLocation(prog, 'uZoom'),
+      uPxWorld: glc.getUniformLocation(prog, 'uPxWorld'),
+      uSing: glc.getUniformLocation(prog, 'uSing'),
+      uBall: glc.getUniformLocation(prog, 'uBall'),
+      uStage: glc.getUniformLocation(prog, 'uStage'),
+      uTile: glc.getUniformLocation(prog, 'uTile'),
+      uPal: glc.getUniformLocation(prog, 'uPal')
+    };
+  }
+
+  // What the shader should draw for a given app state.
+  function sceneFor(st) {
+    if (st.shape === 'custom') {
+      if (customVerts.length >= 3) return { kind: 'poly', verts: customVerts, steps: st.n, stage2: st.stage === 2 };
+      return { kind: 'none', steps: 0, stage2: false };
+    }
+    const sh = SHAPES[st.shape];
+    if (sh.radius !== undefined) return { kind: 'circle', radius: sh.radius, steps: st.n, stage2: false };
+    return { kind: 'poly', verts: sh.verts, steps: st.n, stage2: st.stage === 2 };
+  }
+
+  const vertBuf = new Float32Array(2 * MAXV);
+  function drawScene(glc, prog, loc, w, h, st) {
+    const sc = sceneFor(st);
+    glc.viewport(0, 0, w, h);
+    glc.useProgram(prog);
+    glc.bindVertexArray(null);
+    glc.uniform2f(loc.uRes, w, h);
+    glc.uniform1f(loc.uAspect, w / h);
+    glc.uniform1f(loc.uViewH, VIEW_H);
+    glc.uniform1f(loc.uBright, BRIGHT);
+    glc.uniform2f(loc.uCenter, view.cx, view.cy);
+    glc.uniform1f(loc.uZoom, view.zoom);
+    glc.uniform1f(loc.uPxWorld, VIEW_H / (Math.max(1, cssH) * view.zoom));
+    glc.uniform1f(loc.uSing, st.sing ? 1 : 0);
+    glc.uniform2f(loc.uBall, ball.x, ball.y);
+    glc.uniform1i(loc.uStage, sc.stage2 ? 1 : 0);
+    glc.uniform2f(loc.uTile, 0, 0);
+    glc.uniform1i(loc.uPal, st.palette ? 1 : 0);
+    if (sc.kind === 'none') {
+      glc.uniform1i(loc.uShape, 2);
+      glc.uniform1i(loc.uN, 0);
+      glc.uniform1f(loc.uRadius, 0);
+      glc.uniform1i(loc.uSteps, 0);
+    } else if (sc.kind === 'circle') {
+      glc.uniform1i(loc.uShape, 1);
+      glc.uniform1i(loc.uN, 0);
+      glc.uniform1f(loc.uRadius, sc.radius);
+      glc.uniform1i(loc.uSteps, sc.steps);
+    } else {
+      glc.uniform1i(loc.uShape, 0);
+      glc.uniform1i(loc.uN, sc.verts.length);
+      vertBuf.fill(0);
+      for (let i = 0; i < sc.verts.length; i++) {
+        vertBuf[2 * i] = sc.verts[i][0];
+        vertBuf[2 * i + 1] = sc.verts[i][1];
+      }
+      glc.uniform2fv(loc.uV, vertBuf);
+      glc.uniform1f(loc.uRadius, 0);
+      glc.uniform1i(loc.uSteps, sc.steps);
+    }
+    glc.drawArrays(glc.TRIANGLES, 0, 3);
+  }
+
+  // ------------------------------------------------------------------ render + overlay
+  let prog, loc;
+  let cssW = 1, cssH = 1;
+
+  try {
+    prog = makeProgram(gl);
+    loc = getLocs(gl, prog);
+  } catch (err) {
+    console.error(err);
+    showFallback('WebGL 着色器初始化失败：' + (err && err.message ? err.message : err));
+    return;
+  }
+
+  function render() {
+    drawScene(gl, prog, loc, canvas.width, canvas.height, state);
+  }
+
+  // Overlay: vertex handles for the hand-drawn polygon (and dim dots for clicked points),
+  // plus a hover ring around the fixed ball in stage two (the ball itself is drawn in GL).
+  let dragging = -1;
+  let hoverIndex = -1;
+  let draggingBall = false;
+  let hoverBall = false;
+
+  function drawOverlay() {
+    const dpr = overlay.width / Math.max(1, cssW);
+    octx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    octx.clearRect(0, 0, cssW, cssH);
+    const ppu = cssH * view.zoom / VIEW_H;
+    if (state.shape === 'custom') {
+      const sx = (p) => [cssW / 2 + (p[0] - view.cx) * ppu, cssH / 2 - (p[1] - view.cy) * ppu];
+      if (!customClosed) {
+        octx.fillStyle = 'rgba(255,255,255,0.42)';
+        for (const p of customPts) {
+          const [x, y] = sx(p);
+          octx.beginPath();
+          octx.arc(x, y, 2.6, 0, TAU);
+          octx.fill();
+        }
+      }
+      for (let i = 0; i < customVerts.length; i++) {
+        const [x, y] = sx(customVerts[i]);
+        const active = i === dragging || i === hoverIndex;
+        const r = active ? (MOBILE ? 8.6 : 7) : (MOBILE ? 6.6 : HANDLE_R);
+        octx.save();
+        octx.shadowColor = 'rgba(0,0,0,0.55)';
+        octx.shadowBlur = 8;
+        octx.shadowOffsetY = 1.5;
+        octx.beginPath();
+        octx.arc(x, y, r, 0, TAU);
+        octx.fillStyle = 'rgba(255,255,255,0.95)';
+        octx.fill();
+        octx.restore();
+        octx.beginPath();
+        octx.arc(x, y, r, 0, TAU);
+        octx.lineWidth = 1.6;
+        octx.strokeStyle = 'rgba(8,10,15,0.85)';
+        octx.stroke();
+        if (active) {
+          octx.beginPath();
+          octx.arc(x, y, r + 3.5, 0, TAU);
+          octx.lineWidth = 1.4;
+          octx.strokeStyle = 'rgba(255,255,255,0.55)';
+          octx.stroke();
+        }
+      }
+    }
+    if (state.stage === 2 && (draggingBall || hoverBall)) {
+      const x = cssW / 2 + (ball.x - view.cx) * ppu;
+      const y = cssH / 2 - (ball.y - view.cy) * ppu;
+      octx.beginPath();
+      octx.arc(x, y, MOBILE ? 19 : 12.5, 0, TAU);
+      octx.lineWidth = MOBILE ? 2.2 : 1.6;
+      octx.strokeStyle = 'rgba(255,255,255,0.7)';
+      octx.stroke();
+    }
+  }
+
+  function updateCursor() {
+    let c = 'grab';   // dragging empty space pans the view (except while drawing vertices)
+    if (state.stage === 2 && (draggingBall || hoverBall)) c = draggingBall ? 'grabbing' : 'grab';
+    else if (state.shape === 'custom' && !customClosed) c = 'crosshair';
+    else if (panning || dragging >= 0) c = 'grabbing';
+    if (canvas.style.cursor !== c) canvas.style.cursor = c;
+  }
+
+  function refresh(fromRaf) {
+    // phones only: while an interaction is panning/zooming/dragging (rAF-driven frames), step the
+    // AA multiplier down (2 -> 1.5 -> 1) if 5 consecutive frames stay slower than ~24 fps.
+    if (MOBILE && state.aa && aaEff > 1 && fromRaf) {
+      const now = performance.now();
+      const dt = now - lastRefreshT;
+      if (lastRefreshT && dt < 3000) {
+        if (dt > 42) {
+          slowStreak++;
+          if (slowStreak >= 5) {
+            aaEff = aaEff > 1.5 ? 1.5 : 1;
+            slowStreak = 0; lastRefreshT = 0;
+            resize();
+            return;
+          }
+        } else if (dt < 28) {
+          slowStreak = 0;
+        }
+      }
+      lastRefreshT = now;
+    } else if (!fromRaf) {
+      lastRefreshT = 0; slowStreak = 0;
+    }
+    render();
+    drawOverlay();
+    updateCursor();
+  }
+
+  let frameReq = 0;
+  function scheduleFrame() {
+    if (frameReq) return;
+    frameReq = requestAnimationFrame(() => { frameReq = 0; refresh(true); });
+  }
+
+  let resizeRaf = 0;
+  function resize() {
+    cssW = Math.max(1, window.innerWidth);
+    cssH = Math.max(1, window.innerHeight);
+    const dpr = Math.min(window.devicePixelRatio || 1, MOBILE ? 2.5 : 2);
+    // 2x supersampling (AA) for the live preview: render into a larger backing store; the browser
+    // downsamples it to the CSS size. The buffer is capped (phones ~5M px, desktop ~9M px); on
+    // phones aaEff can drop to 1.5x / 1x automatically when frames stay slow.
+    let ss = dpr * (state.aa ? aaEff : 1);
+    const maxPix = MOBILE ? 5e6 : 9e6;
+    if (cssW * cssH * ss * ss > maxPix) ss = Math.sqrt(maxPix / (cssW * cssH));
+    const w = Math.max(1, Math.round(cssW * ss));
+    const h = Math.max(1, Math.round(cssH * ss));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w;
+      canvas.height = h;
+      overlay.width = w;
+      overlay.height = h;
+    }
+    slowStreak = 0; lastRefreshT = 0;
+    aaBtn.textContent = aaLabel();
+    refresh();
+  }
+  window.addEventListener('resize', () => {
+    if (resizeRaf) return;
+    resizeRaf = requestAnimationFrame(() => { resizeRaf = 0; resize(); });
+  });
+
+  canvas.addEventListener('webglcontextlost', (e) => {
+    e.preventDefault();
+    clearTimeout(playTimer);
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    try {
+      prog = makeProgram(gl);
+      loc = getLocs(gl, prog);
+      refresh();
+    } catch (err) {
+      console.error(err);
+      showFallback('WebGL 上下文恢复失败：' + (err && err.message ? err.message : err));
+    }
+  });
+
+  // ------------------------------------------------------------------ controls
+  const stageButtons = Array.from(document.querySelectorAll('#stageSeg button'));
+  const shapeButtons = Array.from(document.querySelectorAll('#shapeSeg button'));
+  const circleBtn = document.querySelector('#shapeSeg [data-shape="circle"]');
+  const singField = document.getElementById('singField');
+  const subTitle = document.getElementById('subTitle');
+  const hintBar = document.getElementById('hintBar');
+  const stepsInput = document.getElementById('steps');
+  const stepsVal = document.getElementById('stepsVal');
+  const shapeNote = document.getElementById('shapeNote');
+  const prevBtn = document.getElementById('prevBtn');
+  const playBtn = document.getElementById('playBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const saveBtn = document.getElementById('save');
+  const singBtn = document.getElementById('singBtn');
+  const aaBtn = document.getElementById('aaBtn');
+  const zoomInput = document.getElementById('zoom');
+  const zoomVal = document.getElementById('zoomVal');
+  const zoomOutBtn = document.getElementById('zoomOutBtn');
+  const zoomResetBtn = document.getElementById('zoomResetBtn');
+  const zoomInBtn = document.getElementById('zoomInBtn');
+  const customRow = document.getElementById('customRow');
+  const redrawBtn = document.getElementById('redrawBtn');
+  const addPointBtn = document.getElementById('addPointBtn');
+  const finishBtn = document.getElementById('finishBtn');
+  const palButtons = Array.from(document.querySelectorAll('#palSeg button'));
+  const panelEl = document.getElementById('panel');
+  const panelToggle = document.getElementById('panelToggle');
+  function setPanelOpen(open) {
+    panelEl.classList.toggle('open', open);
+    panelToggle.setAttribute('aria-expanded', String(open));
+    panelToggle.textContent = open ? '收起 ▴' : '面板 ▾';
+  }
+  panelToggle.addEventListener('click', () => setPanelOpen(!panelEl.classList.contains('open')));
+
+  let playing = false;
+  let playTimer = 0;
+
+  function syncUI() {
+    const tail = MOBILE ? ' 实时 n≤32（关抗锯齿可到 64）。' : ' 实时 n≤64；更大 n 用“高画质导出”。';
+    for (const b of stageButtons) {
+      const on = Number(b.dataset.stage) === state.stage;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    for (const b of shapeButtons) {
+      const on = b.dataset.shape === state.shape;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    for (const b of palButtons) {
+      const on = Number(b.dataset.pal) === state.palette;
+      b.classList.toggle('on', on);
+      b.setAttribute('aria-pressed', String(on));
+    }
+    circleBtn.disabled = state.stage === 2;
+    singField.hidden = state.stage === 2;
+    subTitle.textContent = state.stage === 2
+      ? '固定台球 · 每个点当作新增顶点：新球桌下台球的颜色'
+      : (state.palette ? '参考色轮 · 观察 n 步外台球映射后的色块分布' : '纯色相 · 观察 n 步外台球映射后的色块分布');
+    hintBar.textContent = state.stage === 2
+      ? (MOBILE ? '黑=新桌包住球 · 绿=原桌 · 白点=球（拖）' : '黑色 = 新球桌包住台球 · 绿色 = 原球桌 · 白点 = 台球（可拖）')
+      : (MOBILE ? '单指拖动平移 · 双指缩放 · 点「面板」调参数' : '色相 = T⁻ⁿ(x) 的方位角 · 拖动画面平移 · 白线 = 奇点（切点不唯一）');
+    stepsInput.max = String(liveMaxN());
+    stepsInput.value = String(state.n);
+    stepsVal.textContent = 'n = ' + state.n;
+    if (state.stage === 2) {
+      if (state.shape === 'custom' && !customClosed) {
+        shapeNote.textContent = '点击画面添加球桌顶点（至少 3 个；自动取凸包，最多 12 个）；双击或“完成绘制”结束。';
+      } else if (ballInsideBaseTable()) {
+        shapeNote.textContent = '台球在球桌内：整个平面都会变黑。把圆点拖到球桌外。';
+      } else if (state.shape === 'custom') {
+        shapeNote.textContent = '拖圆点移动台球、拖白色顶点改球桌；黑色 = 新球桌包住台球；绿色 = 原球桌。' + tail;
+      } else {
+        shapeNote.textContent = '拖圆点移动台球；黑色 = 加入该点后新球桌会包住台球；绿色 = 原球桌。' + tail;
+      }
+    } else if (state.shape === 'custom') {
+      shapeNote.textContent = customClosed
+        ? '拖动白色顶点调整形状；顶点被限制在保持凸性的范围内。'
+        : '点击画面添加顶点（至少 3 个；自动取凸包，最多 12 个）；双击或“完成绘制”结束。';
+    } else {
+      shapeNote.textContent = (NOTES[state.shape] || '') + tail;
+    }
+    customRow.hidden = state.shape !== 'custom';
+    finishBtn.hidden = customClosed;
+    addPointBtn.hidden = !customClosed;
+    finishBtn.disabled = customVerts.length < 3;
+    playBtn.textContent = playing ? '暂停' : '播放';
+    playBtn.classList.toggle('on', playing);
+    playBtn.setAttribute('aria-pressed', String(playing));
+    singBtn.textContent = state.sing ? '奇点线：开' : '奇点线：关';
+    singBtn.classList.toggle('on', state.sing);
+    singBtn.setAttribute('aria-pressed', String(state.sing));
+    aaBtn.textContent = aaLabel();
+    aaBtn.classList.toggle('on', state.aa);
+    aaBtn.setAttribute('aria-pressed', String(state.aa));
+    zoomVal.textContent = '×' + view.zoom.toFixed(2);
+    zoomInput.value = String(Math.round(100 * Math.log(view.zoom) / Math.log(ZOOM_MAX)));
+  }
+
+  function syncURL() {
+    try {
+      const p = new URLSearchParams();
+      p.set('shape', state.shape);
+      p.set('n', String(state.n));
+      if (!state.sing) p.set('sing', '0');
+      if (!state.aa) p.set('aa', '0');
+      if (view.zoom !== 1) p.set('z', view.zoom.toFixed(4));
+      if (view.cx !== 0 || view.cy !== 0) p.set('c', view.cx.toFixed(4) + ',' + view.cy.toFixed(4));
+      if (customClosed && customVerts.length >= 3) {
+        p.set('poly', customVerts.map((v) => v[0].toFixed(6) + ',' + v[1].toFixed(6)).join(';'));
+      }
+      if (state.stage === 2) {
+        p.set('stage', '2');
+        p.set('ball', ball.x.toFixed(3) + ',' + ball.y.toFixed(3));
+      }
+      if (!palAuto) p.set('pal', String(state.palette));
+      history.replaceState(null, '', '?' + p.toString());
+    } catch (e) { /* ignore */ }
+  }
+
+  function setN(n) {
+    state.n = Math.min(liveMaxN(), Math.max(0, n | 0));
+    syncUI();
+    syncURL();
+    refresh();
+  }
+
+  function tick() {
+    playTimer = setTimeout(() => {
+      if (!playing) return;
+      state.n = state.n >= liveMaxN() ? 0 : state.n + 1;
+      syncUI();
+      syncURL();
+      refresh();
+      tick();
+    }, STEP_MS);
+  }
+
+  function setPlaying(on) {
+    if (playing === on) return;
+    playing = on;
+    clearTimeout(playTimer);
+    if (on && state.n >= liveMaxN()) {
+      state.n = 0;
+      syncURL();
+    }
+    syncUI();
+    refresh();
+    if (on) tick();
+  }
+
+  for (const b of stageButtons) {
+    b.addEventListener('click', () => {
+      const v = Number(b.dataset.stage);
+      if (v === state.stage) return;
+      state.stage = v;
+      if (v === 2 && state.shape === 'circle') state.shape = 'square';
+      if (palAuto) state.palette = v === 2 ? 1 : 0;
+      if (MOBILE && v === 2) ensureBallVisible();
+      dragging = -1;
+      hoverIndex = -1;
+      draggingBall = false;
+      hoverBall = false;
+      syncUI();
+      syncURL();
+      refresh();
+    });
+  }
+
+  for (const b of palButtons) {
+    b.addEventListener('click', () => {
+      state.palette = Number(b.dataset.pal) ? 1 : 0;
+      palAuto = false;
+      syncUI();
+      syncURL();
+      refresh();
+    });
+  }
+
+  for (const b of shapeButtons) {
+    b.addEventListener('click', () => {
+      if (state.stage === 2 && b.dataset.shape === 'circle') return;
+      if (state.shape === b.dataset.shape) return;
+      state.shape = b.dataset.shape;
+      dragging = -1;
+      hoverIndex = -1;
+      hoverBall = false;
+      syncUI();
+      syncURL();
+      refresh();
+    });
+  }
+
+  stepsInput.addEventListener('input', () => {
+    if (playing) setPlaying(false);
+    const n = parseInt(stepsInput.value, 10);
+    if (Number.isFinite(n)) setN(n);
+  });
+
+  prevBtn.addEventListener('click', () => {
+    if (playing) setPlaying(false);
+    setN(state.n - 1);
+  });
+  nextBtn.addEventListener('click', () => {
+    if (playing) setPlaying(false);
+    setN(state.n + 1);
+  });
+  playBtn.addEventListener('click', () => setPlaying(!playing));
+  singBtn.addEventListener('click', () => {
+    state.sing = !state.sing;
+    syncUI();
+    syncURL();
+    refresh();
+  });
+  aaBtn.addEventListener('click', () => {
+    state.aa = !state.aa;
+    aaEff = 2; slowStreak = 0; lastRefreshT = 0;
+    if (MOBILE && state.n > liveMaxN()) state.n = liveMaxN();
+    syncUI();
+    syncURL();
+    resize();
+  });
+
+  // ---- view zoom / pan (slider + buttons; wheel works too when it is available) ----
+  function clampViewCenter() {
+    view.cx = Math.min(PAN_X, Math.max(-PAN_X, view.cx));
+    view.cy = Math.min(PAN_Y, Math.max(-PAN_Y, view.cy));
+  }
+  function zoomFromSlider(v) {
+    return Math.pow(ZOOM_MAX, v / 100);
+  }
+  // Change zoom while keeping the world point under the cursor (or the view centre) fixed.
+  function applyZoom(z) {
+    z = Math.min(ZOOM_MAX, Math.max(1, z));
+    if (Math.abs(z - view.zoom) < 1e-9) { syncUI(); return; }
+    const ax = zoomAnchor ? zoomAnchor[0] : cssW / 2;
+    const ay = zoomAnchor ? zoomAnchor[1] : cssH / 2;
+    const ppu0 = cssH * view.zoom / VIEW_H;
+    const wx = view.cx + (ax - cssW / 2) / ppu0;
+    const wy = view.cy + (cssH / 2 - ay) / ppu0;
+    view.zoom = z;
+    const ppu1 = cssH * z / VIEW_H;
+    view.cx = wx - (ax - cssW / 2) / ppu1;
+    view.cy = wy - (cssH / 2 - ay) / ppu1;
+    clampViewCenter();
+    syncUI();
+    syncURL();
+    refresh();
+  }
+  zoomInput.addEventListener('input', () => {
+    if (MOBILE) zoomAnchor = null;   // buttons/slider zoom about the view centre on phones
+    applyZoom(zoomFromSlider(parseInt(zoomInput.value, 10)));
+  });
+  zoomOutBtn.addEventListener('click', () => { if (MOBILE) zoomAnchor = null; applyZoom(view.zoom / 1.5); });
+  zoomInBtn.addEventListener('click', () => { if (MOBILE) zoomAnchor = null; applyZoom(view.zoom * 1.5); });
+  zoomResetBtn.addEventListener('click', () => {
+    view.zoom = 1;
+    view.cx = 0;
+    view.cy = 0;
+    zoomAnchor = null;
+    syncUI();
+    syncURL();
+    refresh();
+  });
+  canvas.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    zoomAnchor = eventScreen(e);
+    applyZoom(view.zoom * Math.exp(-e.deltaY * 0.0016));
+  }, { passive: false });
+
+  // ------------------------------------------------------------------ hand-drawn polygon
+  function viewAspect() { return Math.max(1, cssW) / Math.max(1, cssH); }
+  function viewBounds() {
+    const xl = (VIEW_H * viewAspect() / 2 - 0.18) / view.zoom;
+    const yl = (VIEW_H / 2 - 0.18) / view.zoom;
+    return [view.cx - xl, view.cx + xl, view.cy - yl, view.cy + yl];
+  }
+  function clampToView(p) {
+    const b = viewBounds();
+    return [Math.min(b[1], Math.max(b[0], p[0])), Math.min(b[3], Math.max(b[2], p[1]))];
+  }
+  function eventScreen(e) {
+    const r = canvas.getBoundingClientRect();
+    return [e.clientX - r.left, e.clientY - r.top];
+  }
+  function eventWorld(e) {
+    const [px, py] = eventScreen(e);
+    const ppu = cssH * view.zoom / VIEW_H;
+    return [view.cx + (px - cssW / 2) / ppu, view.cy + (cssH / 2 - py) / ppu];
+  }
+  function hitHandle(e) {
+    if (state.shape !== 'custom' || !customClosed || customVerts.length === 0) return -1;
+    const [mx, my] = eventScreen(e);
+    const ppu = cssH * view.zoom / VIEW_H;
+    let best = -1, bestD = MOBILE ? 26 : HANDLE_HIT;
+    for (let i = 0; i < customVerts.length; i++) {
+      const x = cssW / 2 + (customVerts[i][0] - view.cx) * ppu;
+      const y = cssH / 2 - (customVerts[i][1] - view.cy) * ppu;
+      const d = Math.hypot(mx - x, my - y);
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    return best;
+  }
+
+  // ---- stage two: the fixed ball ---------------------------------------------------------
+  function pointInConvex(pts, p) {
+    const m = pts.length;
+    for (let i = 0; i < m; i++) {
+      const a = pts[i], b = pts[(i + 1) % m];
+      if ((b[0] - a[0]) * (p.y - a[1]) - (b[1] - a[1]) * (p.x - a[0]) < -1e-9) return false;
+    }
+    return true;
+  }
+  function ballInsideBaseTable() {
+    if (state.shape === 'custom') {
+      if (customVerts.length < 3) return false;
+      return pointInConvex(customVerts, ball);
+    }
+    const sh = SHAPES[state.shape];
+    if (sh.radius !== undefined) return Math.hypot(ball.x, ball.y) <= sh.radius;
+    return pointInConvex(sh.verts, ball);
+  }
+  function hitBall(e) {
+    if (state.stage !== 2) return false;
+    const [mx, my] = eventScreen(e);
+    const ppu = cssH * view.zoom / VIEW_H;
+    const x = cssW / 2 + (ball.x - view.cx) * ppu;
+    const y = cssH / 2 - (ball.y - view.cy) * ppu;
+    return Math.hypot(mx - x, my - y) < (MOBILE ? 26 : 15);
+  }
+
+  // phones in portrait show only ~2.5 world units across, so the default ball (2.4, 0) would sit
+  // off-screen in stage two: after entering stage two, pan the view to bring the ball into sight.
+  function ensureBallVisible() {
+    if (state.stage !== 2 || state.shape === 'custom' && !customClosed) return;
+    const ppu = cssH * view.zoom / VIEW_H;
+    const sx = cssW / 2 + (ball.x - view.cx) * ppu;
+    const sy = cssH / 2 - (ball.y - view.cy) * ppu;
+    if (sx > 44 && sx < cssW - 44 && sy > 44 && sy < cssH - 44) return;
+    const tx = ball.x >= view.cx ? cssW * 0.7 : cssW * 0.3;
+    const ty = cssH * 0.5;
+    view.cx = ball.x - (tx - cssW / 2) / ppu;
+    view.cy = ball.y - (cssH / 2 - ty) / ppu;
+    clampViewCenter();
+  }
+
+  function finishDrawing() {
+    if (customVerts.length < 3) return;
+    customPts = [];
+    customClosed = true;
+    dragging = -1;
+    hoverIndex = -1;
+    syncUI();
+    syncURL();
+    refresh();
+  }
+  function redrawCustom() {
+    customPts = [];
+    customVerts = [];
+    customClosed = false;
+    dragging = -1;
+    hoverIndex = -1;
+    syncUI();
+    syncURL();
+    refresh();
+  }
+  function addMorePoints() {
+    customPts = customVerts.map((v) => [v[0], v[1]]);
+    customClosed = false;
+    dragging = -1;
+    hoverIndex = -1;
+    syncUI();
+    syncURL();
+    refresh();
+  }
+
+  redrawBtn.addEventListener('click', redrawCustom);
+  addPointBtn.addEventListener('click', addMorePoints);
+  finishBtn.addEventListener('click', finishDrawing);
+
+  // ---- dragging a vertex: feasible region + projection --------------------
+  // For a fixed index, every validity condition of validPolygon is a linear half-plane in the
+  // moved vertex (convexity margins + minimum area), plus the view box. We intersect them to
+  // get the feasible convex polygon, then move the vertex to the nearest feasible point to the
+  // pointer. This lets a drag slide smoothly along the convexity "wall" instead of sticking.
+  function moveRegion(index) {
+    const V = customVerts, m = V.length;
+    const b = viewBounds();
+    let poly = [[b[0], b[2]], [b[1], b[2]], [b[1], b[3]], [b[0], b[3]]];
+    // 3x the validity margin: keeps the projected point strictly inside validPolygon even when
+    // the polygon diameter grows a bit during the drag (and absorbs float rounding).
+    const C = 3 * CONVEX_REL * polygonDiameter(V) ** 2;
+    const clip = (nx, ny, c) => {          // keep nx*x + ny*y >= c
+      if (poly.length < 3) return;
+      const out = [];
+      for (let k = 0; k < poly.length; k++) {
+        const P = poly[k], Q = poly[(k + 1) % poly.length];
+        const dP = nx * P[0] + ny * P[1] - c;
+        const dQ = nx * Q[0] + ny * Q[1] - c;
+        if (dP >= 0) out.push(P);
+        if ((dP >= 0) !== (dQ >= 0)) {
+          const t = dP / (dP - dQ);
+          out.push([P[0] + (Q[0] - P[0]) * t, P[1] + (Q[1] - P[1]) * t]);
+        }
+      }
+      poly = out;
+    };
+    const prev = (index - 1 + m) % m, next = (index + 1) % m;
+    const vp = V[prev], vn = V[next];
+    // (1) edges not touching the moved vertex: it must stay M inside them
+    for (let j = 0; j < m; j++) {
+      if (j === index || j === prev) continue;
+      const a = V[j], bb = V[(j + 1) % m];
+      const ex = bb[0] - a[0], ey = bb[1] - a[1], len = Math.hypot(ex, ey);
+      if (len < 1e-12) continue;
+      const nx = -ey / len, ny = ex / len;
+      // cross(e, v - a) >= C  <=>  n . (v - a) >= C / len
+      clip(nx, ny, nx * a[0] + ny * a[1] + C / len);
+    }
+    // (2) edge (prev -> v): every other vertex must stay C inside it
+    for (let k = 0; k < m; k++) {
+      if (k === prev || k === index) continue;
+      const dx = V[k][0] - vp[0], dy = V[k][1] - vp[1];
+      if (Math.hypot(dx, dy) < 1e-12) continue;
+      // cross(v - vp, d) >= C  <=>  (dy, -dx) . v >= (dy, -dx) . vp + C
+      clip(dy, -dx, dy * vp[0] - dx * vp[1] + C);
+    }
+    // (3) edge (v -> next): every other vertex must stay C inside it
+    for (let k = 0; k < m; k++) {
+      if (k === next || k === index) continue;
+      const dx = V[k][0] - vn[0], dy = V[k][1] - vn[1];
+      if (Math.hypot(dx, dy) < 1e-12) continue;
+      // cross(vn - v, d) >= C  <=>  (-dy, dx) . v >= C - (vn_x*dy - vn_y*dx)
+      clip(-dy, dx, C - (vn[0] * dy - vn[1] * dx));
+    }
+    // (4) area >= MIN_AREA (shoelace is linear in the moved vertex)
+    {
+      let rest = 0;
+      for (let l = 0; l < m; l++) {
+        if (l === prev || l === index) continue;
+        const p = V[l], q = V[(l + 1) % m];
+        rest += p[0] * q[1] - q[0] * p[1];
+      }
+      clip(vn[1] - vp[1], vp[0] - vn[0], 2 * MIN_AREA - rest);
+    }
+    return poly.length >= 3 ? poly : null;
+  }
+
+  function projectToPolygon(poly, p) {
+    if (!poly || poly.length < 3) return null;
+    let inside = true;
+    for (let k = 0; k < poly.length; k++) {
+      const a = poly[k], b = poly[(k + 1) % poly.length];
+      if ((b[0] - a[0]) * (p[1] - a[1]) - (b[1] - a[1]) * (p[0] - a[0]) < -1e-12) { inside = false; break; }
+    }
+    if (inside) return [p[0], p[1]];
+    let best = null, bestD = Infinity;
+    for (let k = 0; k < poly.length; k++) {
+      const a = poly[k], b = poly[(k + 1) % poly.length];
+      const ex = b[0] - a[0], ey = b[1] - a[1];
+      const l2 = ex * ex + ey * ey;
+      let t = l2 > 0 ? ((p[0] - a[0]) * ex + (p[1] - a[1]) * ey) / l2 : 0;
+      t = Math.max(0, Math.min(1, t));
+      const qx = a[0] + ex * t, qy = a[1] + ey * t;
+      const d = (p[0] - qx) * (p[0] - qx) + (p[1] - qy) * (p[1] - qy);
+      if (d < bestD) { bestD = d; best = [qx, qy]; }
+    }
+    return best;
+  }
+
+  // Move one vertex toward `target`: inside the feasible region it follows the pointer exactly;
+  // outside it goes to the nearest feasible point. A bisection fallback covers the non-linear
+  // minimum-edge-length guard.
+  function moveVertex(index, target) {
+    const cand = clampToView(target);
+    const old = customVerts[index];
+    const build = (p) => {
+      const pts = customVerts.map((v, k) => (k === index ? [p[0], p[1]] : [v[0], v[1]]));
+      return validPolygon(pts) ? pts : null;
+    };
+    const proj = projectToPolygon(moveRegion(index), cand);
+    if (proj) {
+      const pts = build(proj);
+      if (pts) { customVerts = pts; scheduleFrame(); return; }
+    }
+    let pts = build(cand);
+    if (!pts) {
+      let lo = 0, hi = 1;
+      for (let it = 0; it < 26; it++) {
+        const mid = (lo + hi) * 0.5;
+        const p = [old[0] + (cand[0] - old[0]) * mid, old[1] + (cand[1] - old[1]) * mid];
+        if (build(p)) lo = mid; else hi = mid;
+      }
+      const p = [old[0] + (cand[0] - old[0]) * lo, old[1] + (cand[1] - old[1]) * lo];
+      pts = build(p);
+    }
+    if (pts) {
+      customVerts = pts;
+      scheduleFrame();
+    }
+  }
+
+  // Pointer model:
+  //  - custom + drawing: click adds a vertex (drag does not pan while drawing)
+  //  - custom + closed: drag a handle to move the vertex, drag empty space to pan
+  //  - all other shapes: drag anywhere on the canvas to pan
+  let panning = false;
+  let panId = -1;
+  let panStartX = 0, panStartY = 0, panCx = 0, panCy = 0;
+  // touch: all active pointers (CSS px) + pinch state (two-finger zoom about the midpoint)
+  const activePtrs = new Map();
+  let pinch = null;
+
+  function beginPan(e) {
+    panning = true;
+    panId = e.pointerId;
+    const s = eventScreen(e);
+    panStartX = s[0];
+    panStartY = s[1];
+    panCx = view.cx;
+    panCy = view.cy;
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+    updateCursor();
+    e.preventDefault();
+  }
+
+  canvas.addEventListener('pointerdown', (e) => {
+    {
+      const s0 = eventScreen(e);
+      activePtrs.set(e.pointerId, { x: s0[0], y: s0[1] });
+    }
+    if (MOBILE && panelEl.classList.contains('open')) {
+      // one tap on the canvas first just closes the drawer (no pan / point / ball move)
+      setPanelOpen(false);
+      e.preventDefault();
+      return;
+    }
+    if (e.pointerType === 'touch' || e.pointerType === 'pen') {
+      if (pinch) { e.preventDefault(); return; }
+      if (activePtrs.size >= 2) {
+        // second finger: cancel the single-finger gesture and start pinch-zoom about the midpoint
+        if (panning) { panning = false; try { canvas.releasePointerCapture(panId); } catch (err) { /* ignore */ } }
+        if (draggingBall) { draggingBall = false; syncUI(); syncURL(); }
+        if (dragging >= 0) { dragging = -1; syncURL(); }
+        hoverBall = false; hoverIndex = -1;
+        const pts = Array.from(activePtrs.entries()).slice(-2);
+        const a = pts[0][1], b = pts[1][1];
+        pinch = {
+          ids: [pts[0][0], pts[1][0]],
+          d0: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)),
+          mid: [(a.x + b.x) / 2, (a.y + b.y) / 2],
+          zoom0: view.zoom, cx0: view.cx, cy0: view.cy,
+          wpp0: VIEW_H / (cssH * view.zoom)
+        };
+        setPanelOpen(false);
+        updateCursor();
+        drawOverlay();
+        e.preventDefault();
+        return;
+      }
+    }
+    zoomAnchor = eventScreen(e);
+    if (hitBall(e)) {
+      // stage two: the ball handle wins over vertex handles and drawing clicks
+      draggingBall = true;
+      hoverBall = true;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      updateCursor();
+      drawOverlay();
+      e.preventDefault();
+      return;
+    }
+    if (state.shape === 'custom' && !customClosed) {
+      // drawing mode: add a point (unless too close to one already collected)
+      if (customPts.length >= MAXV) return;
+      const p = clampToView(eventWorld(e));
+      const ppu = cssH * view.zoom / VIEW_H;
+      const tooClose = customPts.some((q) => Math.hypot((q[0] - p[0]) * ppu, (q[1] - p[1]) * ppu) < (MOBILE ? 16 : 12));
+      if (tooClose) return;
+      customPts.push(p);
+      customVerts = hullOf(customPts);
+      syncUI();
+      syncURL();
+      refresh();
+      e.preventDefault();
+      return;
+    }
+    const i = hitHandle(e);
+    if (i >= 0) {
+      dragging = i;
+      hoverIndex = i;
+      try { canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      updateCursor();
+      drawOverlay();
+      e.preventDefault();
+      return;
+    }
+    beginPan(e);
+  });
+
+  canvas.addEventListener('pointermove', (e) => {
+    if (activePtrs.has(e.pointerId)) {
+      const s0 = eventScreen(e);
+      activePtrs.set(e.pointerId, { x: s0[0], y: s0[1] });
+    }
+    if (pinch) {
+      const a = activePtrs.get(pinch.ids[0]), b = activePtrs.get(pinch.ids[1]);
+      if (a && b) {
+        const d = Math.max(1, Math.hypot(a.x - b.x, a.y - b.y));
+        const mid = [(a.x + b.x) / 2, (a.y + b.y) / 2];
+        const z = Math.min(ZOOM_MAX, Math.max(1, pinch.zoom0 * d / pinch.d0));
+        const wpp = VIEW_H / (cssH * z);
+        const wx0 = pinch.cx0 + (pinch.mid[0] - cssW / 2) * pinch.wpp0;
+        const wy0 = pinch.cy0 + (cssH / 2 - pinch.mid[1]) * pinch.wpp0;
+        view.zoom = z;
+        view.cx = wx0 - (mid[0] - cssW / 2) * wpp;
+        view.cy = wy0 + (cssH / 2 - mid[1]) * wpp;
+        clampViewCenter();
+        zoomAnchor = mid;
+        scheduleFrame();
+      }
+      e.preventDefault();
+      return;
+    }
+    zoomAnchor = eventScreen(e);
+    if (panning) {
+      const s = eventScreen(e);
+      const ppu = cssH * view.zoom / VIEW_H;
+      view.cx = panCx - (s[0] - panStartX) / ppu;
+      view.cy = panCy + (s[1] - panStartY) / ppu;
+      clampViewCenter();
+      scheduleFrame();
+      return;
+    }
+    if (draggingBall) {
+      const w = clampToView(eventWorld(e));
+      ball.x = w[0];
+      ball.y = w[1];
+      syncUI();
+      scheduleFrame();
+      return;
+    }
+    if (dragging >= 0) {
+      moveVertex(dragging, eventWorld(e));
+      return;
+    }
+    if (e.pointerType !== 'touch' && state.shape === 'custom' && customClosed) {
+      const h = hitHandle(e);
+      if (h !== hoverIndex) {
+        hoverIndex = h;
+        updateCursor();
+        drawOverlay();
+      }
+    }
+    if (e.pointerType !== 'touch' && state.stage === 2) {
+      const hb = hitBall(e);
+      if (hb !== hoverBall) {
+        hoverBall = hb;
+        updateCursor();
+        drawOverlay();
+      }
+    }
+  });
+
+  function endPointer(e) {
+    const id = e && e.pointerId;
+    if (id !== undefined) activePtrs.delete(id);
+    if (pinch) {
+      if (pinch.ids.includes(id)) {
+        pinch = null;
+        hoverBall = false; hoverIndex = -1;
+        try { if (id !== undefined) canvas.releasePointerCapture(id); } catch (err) { /* ignore */ }
+        syncUI();
+        syncURL();
+        updateCursor();
+        drawOverlay();
+      }
+      return;
+    }
+    if (draggingBall) {
+      draggingBall = false;
+      hoverBall = (e && e.pointerType === 'touch') ? false : hitBall(e);
+      try { if (id !== undefined) canvas.releasePointerCapture(id); } catch (err) { /* ignore */ }
+      syncUI();
+      syncURL();
+      updateCursor();
+      drawOverlay();
+      return;
+    }
+    if (panning) {
+      panning = false;
+      try { if (id !== undefined) canvas.releasePointerCapture(id); } catch (err) { /* ignore */ }
+      syncURL();
+      updateCursor();
+      scheduleFrame();
+      return;
+    }
+    if (dragging < 0) return;
+    dragging = -1;
+    hoverIndex = (e && e.pointerType === 'touch') ? -1 : ((state.shape === 'custom' && customClosed) ? hitHandle(e) : -1);
+    try { if (id !== undefined) canvas.releasePointerCapture(id); } catch (err) { /* ignore */ }
+    syncURL();
+    updateCursor();
+    drawOverlay();
+  }
+  canvas.addEventListener('pointerup', endPointer);
+  canvas.addEventListener('pointercancel', endPointer);
+  canvas.addEventListener('pointerleave', () => {
+    let changed = false;
+    if (dragging < 0 && !panning && hoverIndex !== -1) {
+      hoverIndex = -1;
+      changed = true;
+    }
+    if (!draggingBall && hoverBall) {
+      hoverBall = false;
+      changed = true;
+    }
+    if (changed) {
+      updateCursor();
+      drawOverlay();
+    }
+  });
+  canvas.addEventListener('dblclick', (e) => {
+    if (state.shape !== 'custom') return;
+    if (!customClosed && customVerts.length >= 3) {
+      finishDrawing();
+      e.preventDefault();
+    }
+  });
+  canvas.addEventListener('contextmenu', (e) => e.preventDefault());   // long-press: no browser menu
+
+  // High-resolution PNG export: re-render the scene into an offscreen canvas at 2x.
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+
+  saveBtn.addEventListener('click', () => {
+    if (MOBILE) return;   // phones: view / interact only; export stays on desktop
+    // re-render at 2x CSS size (independent of the AA backing-store scale / DPR)
+    let scale = Math.min(2, Math.sqrt(24e6 / (cssW * cssH)));
+    const w = Math.max(1, Math.round(cssW * scale)), h = Math.max(1, Math.round(cssH * scale));
+    const name = 'outer-billiards-' + (state.stage === 2 ? 's2-' : '') + state.shape + '-n' + state.n + '.png';
+    const fallback = () => canvas.toBlob((b) => { if (b) download(b, name); }, 'image/png');
+    try {
+      const tmp = document.createElement('canvas');
+      tmp.width = w;
+      tmp.height = h;
+      const g2 = tmp.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true });
+      if (!g2) { fallback(); return; }
+      const p2 = makeProgram(g2);
+      const l2 = getLocs(g2, p2);
+      drawScene(g2, p2, l2, w, h, state);
+      tmp.toBlob((blob) => { if (blob) download(blob, name); else fallback(); }, 'image/png');
+    } catch (err) {
+      console.error(err);
+      fallback();
+    }
+  });
+
+  // ------------------------------------------------------------------ high-quality export
+  // GPU tiled rendering with a lazily compiled big-loop shader (n up to 1024); if that shader
+  // cannot be compiled/used, fall back to CPU workers (exporter.js, double precision).
+  const s2l = (c) => (c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4));
+  const l2s = (c) => (c <= 0.0031308 ? c * 12.92 : 1.055 * Math.pow(c, 1 / 2.4) - 0.055);
+  const hqBtn = document.getElementById('hqBtn');
+  const hqModal = document.getElementById('hqModal');
+  const hqN = document.getElementById('hqN');
+  const hqRes = document.getElementById('hqRes');
+  const hqAA = document.getElementById('hqAA');
+  const hqPal = document.getElementById('hqPal');
+  const hqFill = document.getElementById('hqFill');
+  const hqStatus = document.getElementById('hqStatus');
+  const hqGo = document.getElementById('hqGo');
+  const hqCancel = document.getElementById('hqCancel');
+  const hqClose = document.getElementById('hqClose');
+  const HQ_MAX_N = 1024;
+  const HQ_RES = [
+    ['2560x1181', '宽幅 2K · 2560×1181（≈参考比例）'],
+    ['3840x1771', '宽幅 4K · 3840×1771（≈参考比例）'],
+    ['3840x2160', '4K 16:9 · 3840×2160'],
+    ['5760x2657', '宽幅 6K · 5760×2657'],
+    ['7680x3542', '宽幅 8K · 7680×3542（很慢）']
+  ];
+  for (const [v, label] of HQ_RES) {
+    const o = document.createElement('option');
+    o.value = v; o.textContent = label;
+    hqRes.appendChild(o);
+  }
+  hqRes.value = '3840x1771';
+  let hqRunning = false, hqCancelFlag = false, hqCancelHooks = [];
+
+  // Uniforms for the export shader on its own WebGL context (uRes = full super-image size,
+  // uTile = tile offset in super pixels, uPxWorld = VH/(900*zoom) so widths are proportional).
+  function setHqUniforms(eg, el, sc, SW, SH, tx, ty, n, pal) {
+    eg.uniform2f(el.uRes, SW, SH);
+    eg.uniform1f(el.uAspect, SW / SH);
+    eg.uniform1f(el.uViewH, VIEW_H);
+    eg.uniform1f(el.uBright, BRIGHT);
+    eg.uniform2f(el.uCenter, view.cx, view.cy);
+    eg.uniform1f(el.uZoom, view.zoom);
+    eg.uniform1f(el.uPxWorld, VIEW_H / (900 * view.zoom));
+    eg.uniform1f(el.uSing, state.sing ? 1 : 0);
+    eg.uniform2f(el.uBall, ball.x, ball.y);
+    eg.uniform1i(el.uStage, sc.stage2 ? 1 : 0);
+    eg.uniform2f(el.uTile, tx, ty);
+    eg.uniform1i(el.uPal, pal ? 1 : 0);
+    if (sc.kind === 'circle') {
+      eg.uniform1i(el.uShape, 1); eg.uniform1i(el.uN, 0); eg.uniform1f(el.uRadius, sc.radius); eg.uniform1i(el.uSteps, n);
+    } else {
+      eg.uniform1i(el.uShape, 0);
+      eg.uniform1i(el.uN, sc.verts.length);
+      vertBuf.fill(0);
+      for (let i = 0; i < sc.verts.length; i++) { vertBuf[2 * i] = sc.verts[i][0]; vertBuf[2 * i + 1] = sc.verts[i][1]; }
+      eg.uniform2fv(el.uV, vertBuf);
+      eg.uniform1f(el.uRadius, 0);
+      eg.uniform1i(el.uSteps, n);
+    }
+  }
+
+  async function hqGpu(sc, W, H, S, n, pal, onProg) {
+    if (!FRAG_HQ) FRAG_HQ = fragSource(HQ_MAX_N);
+    const TILE = 1024;
+    const ec = document.createElement('canvas');
+    ec.width = TILE; ec.height = TILE;
+    const eg = ec.getContext('webgl2', { alpha: false, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance' });
+    if (!eg) throw new Error('no webgl2 context');
+    const ep = makeProgram(eg, FRAG_HQ);
+    const el = getLocs(eg, ep);
+    const SW = W * S, SH = H * S;
+    const ntx = Math.ceil(SW / TILE), nty = Math.ceil(SH / TILE), total = ntx * nty;
+    const out = new Uint8ClampedArray(W * H * 4);
+    const acc = S > 1 ? new Float32Array(W * H * 3) : null;
+    const px = new Uint8Array(TILE * TILE * 4);
+    let done = 0;
+    eg.useProgram(ep);
+    eg.bindVertexArray(null);
+    for (let ty = 0; ty < SH; ty += TILE) {
+      for (let tx = 0; tx < SW; tx += TILE) {
+        if (hqCancelFlag) throw { hqCancel: true };
+        const tw = Math.min(TILE, SW - tx), th = Math.min(TILE, SH - ty);
+        eg.viewport(0, 0, TILE, TILE);
+        setHqUniforms(eg, el, sc, SW, SH, tx, ty, n, pal);
+        eg.drawArrays(eg.TRIANGLES, 0, 3);
+        eg.readPixels(0, 0, tw, th, eg.RGBA, eg.UNSIGNED_BYTE, px);
+        if (S === 1) {
+          for (let j = 0; j < th; j++) {
+            const oy = SH - 1 - (ty + j);
+            for (let i = 0; i < tw; i++) {
+              const o = (oy * W + (tx + i)) * 4, q = (j * tw + i) * 4;
+              out[o] = px[q]; out[o + 1] = px[q + 1]; out[o + 2] = px[q + 2]; out[o + 3] = 255;
+            }
+          }
+        } else {
+          for (let j = 0; j < th; j++) {
+            const Yb = ty + j, oy = Math.floor((SH - 1 - Yb) / S);
+            for (let i = 0; i < tw; i++) {
+              const X = tx + i, ox = Math.floor(X / S);
+              const o = (oy * W + ox) * 3, q = (j * tw + i) * 4;
+              acc[o] += s2l(px[q] / 255); acc[o + 1] += s2l(px[q + 1] / 255); acc[o + 2] += s2l(px[q + 2] / 255);
+            }
+          }
+        }
+        done++;
+        onProg(done / total, 'GPU 分块 ' + done + '/' + total);
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }
+    if (S > 1) {
+      const inv = 1 / (S * S);
+      for (let p = 0; p < W * H; p++) {
+        const o = p * 4, a = p * 3;
+        out[o] = Math.round(l2s(acc[a] * inv) * 255);
+        out[o + 1] = Math.round(l2s(acc[a + 1] * inv) * 255);
+        out[o + 2] = Math.round(l2s(acc[a + 2] * inv) * 255);
+        out[o + 3] = 255;
+      }
+    }
+    return out;
+  }
+
+  async function hqCpu(sc, W, H, S, n, pal, onProg) {
+    if (!window.HQ || !window.HQ.renderBand) throw new Error('exporter.js 未加载');
+    const base = {
+      W, H, S, stage: sc.stage2 ? 2 : 1, circle: sc.kind === 'circle',
+      KX: sc.verts ? sc.verts.map((v) => v[0]) : [], KY: sc.verts ? sc.verts.map((v) => v[1]) : [],
+      m: sc.verts ? sc.verts.length : 0, radius: sc.radius || 0,
+      ballX: ball.x, ballY: ball.y, n, pal, sing: state.sing ? 1 : 0,
+      cx: view.cx, cy: view.cy, zoom: view.zoom
+    };
+    const bandRows = 8;
+    const jobs = [];
+    for (let y = 0; y < H; y += bandRows) jobs.push([y, Math.min(H, y + bandRows)]);
+    const out = new Uint8ClampedArray(W * H * 4);
+    let doneBands = 0;
+    const prog = () => onProg(doneBands / jobs.length, 'CPU 多线程 行 ' + Math.min(H, doneBands * bandRows + bandRows) + '/' + H);
+    let workerUrl = null;
+    try {
+      if (window.Worker) {
+        workerUrl = URL.createObjectURL(new Blob([window.HQ.makeWorkerSource()], { type: 'text/javascript' }));
+        const nw = Math.max(1, Math.min(6, Math.min(jobs.length, (navigator.hardwareConcurrency || 4) - 1)));
+        let next = 0, active = 0, failed = false;
+        await new Promise((resolve, reject) => {
+          const ws = [];
+          const fail = (err) => { if (failed) return; failed = true; try { ws.forEach((w) => w.terminate()); } catch (e) { /* */ } reject(err); };
+          hqCancelHooks = [() => fail({ hqCancel: true })];
+          const dispatch = (w) => {
+            if (hqCancelFlag) { fail({ hqCancel: true }); return; }
+            if (next >= jobs.length) return;
+            const band = jobs[next++];
+            active++;
+            w.postMessage(Object.assign({}, base, { jobId: next, y0: band[0], y1: band[1] }));
+          };
+          const check = () => {
+            if (active === 0 && next >= jobs.length) {
+              try { ws.forEach((w) => w.terminate()); } catch (e) { /* */ }
+              resolve();
+            }
+          };
+          for (let k = 0; k < nw; k++) {
+            const w = new Worker(workerUrl);
+            ws.push(w);
+            w.onmessage = (e) => {
+              const d = e.data;
+              if (d.buf) { out.set(d.buf, d.y0 * W * 4); }
+              active--; doneBands++; prog();
+              dispatch(w);
+              check();
+            };
+            w.onerror = (e) => fail(new Error((e && e.message) || 'worker error'));
+            dispatch(w);
+          }
+          check();
+        });
+      }
+    } catch (err) {
+      if (err && err.hqCancel) throw err;
+      console.warn('CPU worker pool unavailable, main-thread fallback:', err);
+      doneBands = 0;
+      if (workerUrl) { try { URL.revokeObjectURL(workerUrl); } catch (e) { /* */ } workerUrl = null; }
+    } finally {
+      if (workerUrl) { try { URL.revokeObjectURL(workerUrl); } catch (e) { /* */ } }
+    }
+    if (doneBands < jobs.length) {
+      // main-thread chunked fallback
+      for (let k = doneBands; k < jobs.length; k++) {
+        if (hqCancelFlag) throw { hqCancel: true };
+        const band = jobs[k];
+        const buf = window.HQ.renderBand(Object.assign({}, base, { y0: band[0], y1: band[1] }));
+        out.set(buf, band[0] * W * 4);
+        doneBands++;
+        prog();
+        await new Promise((r) => setTimeout(r, 0));
+      }
+    }
+    return out;
+  }
+
+  async function hqRender(opts, onProg) {
+    let { n, W, H, S, pal } = opts;
+    n = Math.max(0, Math.min(HQ_MAX_N, n | 0));
+    S = Math.max(1, Math.min(3, S | 0));
+    if (S > 1) while (S > 1 && (W * H * S * S > 64e6 || W * H > 20e6)) S--;
+    const sc = sceneFor({ shape: state.shape, stage: state.stage, n });
+    if (sc.kind === 'none') throw new Error('请先画好球桌（手绘至少 3 个顶点）再导出');
+    let engine = 'GPU';
+    let out;
+    if (opts.forceCpu) {
+      engine = 'CPU';
+      out = await hqCpu(sc, W, H, S, n, pal, onProg);
+    } else {
+      try {
+        out = await hqGpu(sc, W, H, S, n, pal, onProg);
+      } catch (err) {
+        if (err && err.hqCancel) throw err;
+        console.warn('GPU export unavailable, falling back to CPU:', err);
+        engine = 'CPU';
+        onProg(0, 'GPU 不可用（' + String(err && err.message ? err.message : err).slice(0, 80) + '），改用 CPU…');
+        await new Promise((r) => setTimeout(r, 30));
+        out = await hqCpu(sc, W, H, S, n, pal, onProg);
+      }
+    }
+    return { out, W, H, S, engine, n };
+  }
+
+  hqBtn.addEventListener('click', () => {
+    if (MOBILE || hqRunning) return;
+    hqN.value = String(state.n > MAX_N ? Math.min(HQ_MAX_N, state.n) : 512);
+    hqPal.value = String(state.palette);
+    hqFill.style.width = '0%';
+    delete hqStatus.dataset.done;
+    hqStatus.textContent = '准备就绪';
+    hqModal.hidden = false;
+  });
+  hqClose.addEventListener('click', () => { if (!hqRunning) hqModal.hidden = true; });
+  hqModal.addEventListener('click', (e) => { if (e.target === hqModal && !hqRunning) hqModal.hidden = true; });
+  hqCancel.addEventListener('click', () => {
+    if (!hqRunning) return;
+    hqCancelFlag = true;
+    hqStatus.textContent = '正在取消…';
+    for (const fn of hqCancelHooks) { try { fn(); } catch (e) { /* */ } }
+  });
+
+  hqGo.addEventListener('click', async () => {
+    if (MOBILE || hqRunning) return;
+    const n = Math.max(0, Math.min(HQ_MAX_N, parseInt(hqN.value, 10) || 0));
+    const [W, H] = hqRes.value.split('x').map(Number);
+    const S0 = parseInt(hqAA.value, 10) || 1;
+    const pal = hqPal.value === '1' ? 1 : 0;
+    hqRunning = true; hqCancelFlag = false; hqCancelHooks = [];
+    hqGo.disabled = true; hqCancel.hidden = false; hqClose.disabled = true;
+    hqFill.style.width = '0%'; delete hqStatus.dataset.done;
+    hqStatus.textContent = '准备中…';
+    const t0 = performance.now();
+    const upd = (f, txt) => { hqFill.style.width = (Math.max(0, Math.min(1, f)) * 100).toFixed(1) + '%'; hqStatus.textContent = txt + ' · ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s'; };
+    try {
+      await new Promise((r) => setTimeout(r, 40));
+      const r = await hqRender({ n, W, H, S: S0, pal }, upd);
+      const cv = document.createElement('canvas');
+      cv.width = r.W; cv.height = r.H;
+      cv.getContext('2d').putImageData(new ImageData(r.out, r.W, r.H), 0, 0);
+      const blob = await new Promise((res) => cv.toBlob(res, 'image/png'));
+      const name = 'outer-billiards-' + (state.stage === 2 ? 's2-' : 's1-') + state.shape + '-n' + r.n + '-' + r.W + 'x' + r.H + (r.S > 1 ? '-aa' + r.S : '') + (pal ? '-wheel' : '') + '.png';
+      if (blob) download(blob, name);
+      hqFill.style.width = '100%';
+      hqStatus.dataset.done = '1';
+      hqStatus.textContent = '完成：' + r.W + '×' + r.H + '，n=' + r.n + '，' + (r.S > 1 ? '超采样 ' + r.S + '×，' : '') + '引擎 ' + r.engine + '，用时 ' + ((performance.now() - t0) / 1000).toFixed(1) + ' s → ' + name;
+    } catch (err) {
+      if (err && err.hqCancel) { hqStatus.textContent = '已取消。'; }
+      else { console.error(err); hqStatus.textContent = '导出失败：' + (err && err.message ? err.message : err); }
+      hqFill.style.width = '0%';
+    } finally {
+      hqRunning = false; hqCancelFlag = false; hqCancelHooks = [];
+      hqGo.disabled = false; hqCancel.hidden = true; hqClose.disabled = false;
+    }
+  });
+
+  // test / automation hook (also used by the headless verification scripts)
+  window.__obHq = {
+    render: async (opts) => {
+      const r = await hqRender(opts, () => {});
+      const cv = document.createElement('canvas');
+      cv.width = r.W; cv.height = r.H;
+      cv.getContext('2d').putImageData(new ImageData(r.out, r.W, r.H), 0, 0);
+      return { engine: r.engine, W: r.W, H: r.H, S: r.S, n: r.n, png: cv.toDataURL('image/png') };
+    }
+  };
+
+  // ------------------------------------------------------------------ go
+  if (MOBILE) setPanelOpen(false);
+  syncUI();
+  resize();
+  if (MOBILE && state.stage === 2) {
+    ensureBallVisible();
+    syncUI();
+    syncURL();
+    refresh();
+  }
+  document.body.dataset.gl = 'ok';
+})();
+</script>
+</body>
+</html>
